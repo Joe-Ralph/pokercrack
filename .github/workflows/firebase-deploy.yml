@@ -1,8 +1,8 @@
 name: Deploy to Firebase Hosting
 
+# Manual-only until a FIREBASE_SERVICE_ACCOUNT secret is configured;
+# GitHub Pages (pages-deploy.yml) is the active deployment for now.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
