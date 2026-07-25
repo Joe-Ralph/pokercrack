@@ -243,6 +243,40 @@
     border-right: 1px solid var(--line);
   }
 
+  /* Desktop: two-pane instrument — input rig on the left, answer on the right */
+  @media (min-width: 900px) {
+    main {
+      max-width: 1100px;
+      display: grid;
+      grid-template-columns: 460px 1fr;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'table answer'
+        'input answer';
+      align-content: start;
+      column-gap: 28px;
+      padding: 28px 24px;
+      border: none;
+    }
+    .table {
+      grid-area: table;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 18px 16px 20px;
+    }
+    .answer {
+      grid-area: answer;
+      padding: 0;
+      min-width: 0;
+    }
+    .input {
+      grid-area: input;
+      border: 1px solid var(--line);
+      border-top: none;
+      border-radius: var(--r);
+    }
+  }
+
   .table {
     background-color: var(--surface);
     background-image: linear-gradient(#1a212c 1px, transparent 1px),
