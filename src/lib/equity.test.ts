@@ -109,33 +109,44 @@ describe('ranges', () => {
 })
 
 describe('decide', () => {
-  it('folds weak equity into a big bet', () => {
+  it('folds weak equity into a pot-size bet', () => {
     const d = decide({
-      equity: 0.11, pot: 100, toCall: 40, opponents: 2, street: 'flop', rangeLabel: 'random'
+      equity: 0.11, betFraction: 1, pot: 0, opponents: 2, street: 'flop', rangeLabel: 'random'
     })
     expect(d.action).toBe('FOLD')
+    expect(d.required).toBeCloseTo(1 / 3, 5)
   })
 
-  it('calls when equity clears the price', () => {
+  it('calls a half-pot bet when equity clears 25%', () => {
     const d = decide({
-      equity: 0.31, pot: 100, toCall: 30, opponents: 2, street: 'turn', rangeLabel: 'random'
+      equity: 0.31, betFraction: 0.5, pot: 0, opponents: 2, street: 'turn', rangeLabel: 'random'
     })
     expect(d.action).toBe('CALL')
-    expect(d.required).toBeCloseTo(30 / 130, 5)
+    expect(d.required).toBeCloseTo(0.25, 5)
+    expect(d.ev).toBeNull() // no pot amount given
+  })
+
+  it('computes $ EV when a pot amount is set', () => {
+    const d = decide({
+      equity: 0.31, betFraction: 0.5, pot: 100, opponents: 2, street: 'turn', rangeLabel: 'random'
+    })
+    // call $50 into a final pot of $200: 0.31*200 - 50 = 12
+    expect(d.ev).toBeCloseTo(12, 5)
   })
 
   it('raises with crushing equity', () => {
     const d = decide({
-      equity: 0.8, pot: 100, toCall: 20, opponents: 1, street: 'river', rangeLabel: 'random'
+      equity: 0.8, betFraction: 1 / 3, pot: 0, opponents: 1, street: 'river', rangeLabel: 'random'
     })
     expect(d.action).toBe('RAISE')
   })
 
   it('checks a weak hand with no bet to face', () => {
     const d = decide({
-      equity: 0.2, pot: 100, toCall: 0, opponents: 1, street: 'flop', rangeLabel: 'random'
+      equity: 0.2, betFraction: 0, pot: 100, opponents: 1, street: 'flop', rangeLabel: 'random'
     })
     expect(d.action).toBe('CHECK')
+    expect(d.assumption).toContain('no bet to you')
   })
 })
 

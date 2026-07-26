@@ -1,12 +1,35 @@
-// Decision engine: turns equity + pot state into a blunt FOLD / CHECK / CALL / BET / RAISE.
+// Decision engine: turns equity + the bet you're facing into a blunt
+// FOLD / CHECK / CALL / BET / RAISE. The bet is expressed as a fraction of the
+// pot ("half-pot bet"), which is all pot odds need — dollars are optional and
+// only unlock EV in $.
 
 export type Street = 'preflop' | 'flop' | 'turn' | 'river'
 export type Action = 'FOLD' | 'CHECK' | 'CALL' | 'BET' | 'RAISE'
 
+export interface BetSize {
+  label: string
+  fraction: number
+}
+
+export const BET_SIZES: BetSize[] = [
+  { label: 'NO BET', fraction: 0 },
+  { label: '⅓ POT', fraction: 1 / 3 },
+  { label: '½ POT', fraction: 1 / 2 },
+  { label: '⅔ POT', fraction: 2 / 3 },
+  { label: 'POT', fraction: 1 },
+  { label: '2× POT', fraction: 2 }
+]
+
+export const betLabel = (fraction: number): string => {
+  if (fraction === 0) return 'no bet to you'
+  const named = BET_SIZES.find((b) => b.fraction === fraction)
+  return named ? `${named.label.toLowerCase()} bet` : `${fraction.toFixed(2)}×-pot bet`
+}
+
 export interface DecisionInput {
   equity: number
-  pot: number
-  toCall: number
+  betFraction: number // bet facing you, as a fraction of the current pot; 0 = no bet
+  pot: number // pot in $ before the bet; 0 = unknown (EV in $ omitted)
   opponents: number
   street: Street
   rangeLabel: string
@@ -18,25 +41,26 @@ export interface Decision {
   assumption: string
   confidence: number // 0..1
   required: number // equity needed to call
-  ev: number // chips won on average by calling, relative to folding
+  ev: number | null // $ won on average by calling vs folding; null without a pot amount
 }
 
 const pct = (x: number): string => `${(x * 100).toFixed(x >= 0.1 ? 0 : 1)}%`
 
 export function decide(input: DecisionInput): Decision {
-  const { equity, pot, toCall, opponents, street, rangeLabel } = input
+  const { equity, betFraction: f, pot, opponents, street, rangeLabel } = input
 
-  const required = toCall > 0 ? toCall / (pot + toCall) : 0
-  const ev = equity * (pot + toCall) - toCall
+  // A bet of f×pot needs f·P/(P + 2f·P) equity to call
+  const required = f > 0 ? f / (1 + 2 * f) : 0
+  const ev = f > 0 && pot > 0 ? equity * (pot + 2 * f * pot) - f * pot : null
 
   // Heuristic raise bar: well above your fair share of the pot, and clear of the price.
   const fairShare = 1 / (opponents + 1)
   const raiseBar = Math.max(0.5, fairShare * 1.4)
   const strong = equity >= raiseBar && equity >= required + 0.1
 
-  const assumption = `vs ${opponents} ${rangeLabel} hand${opponents > 1 ? 's' : ''} · ${street}`
+  const assumption = `vs ${opponents} ${rangeLabel} hand${opponents > 1 ? 's' : ''} · ${street} · ${betLabel(f)}`
 
-  if (toCall <= 0) {
+  if (f <= 0) {
     if (strong) {
       return {
         action: 'BET',
