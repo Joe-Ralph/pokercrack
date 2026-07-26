@@ -1,6 +1,6 @@
 <script lang="ts">
   import { evaluate, handName as nameHand } from './lib/evaluator'
-  import { BET_SIZES, decide, type Street } from './lib/decision'
+  import { betLabel, decide, type Street } from './lib/decision'
   import { detectDraws } from './lib/draws'
   import { RANGE_PRESETS } from './lib/ranges'
   import type { EquityResult } from './lib/equity'
@@ -17,8 +17,11 @@
   let activeSlot = $state(0) // 0-1 hero, 2-6 board
   let opponents = $state(1)
   let rangePercent = $state(100)
-  let betIndex = $state(0)
-  let pot = $state(0)
+  let betFraction = $state(0)
+  let potBase = $state(0)
+  let potMult = $state(1)
+
+  const pot = $derived(Math.round(potBase * potMult))
 
   let equityRes = $state<EquityResult | null>(null)
   let computing = $state(false)
@@ -52,7 +55,7 @@
     equityRes && canAnalyze
       ? decide({
           equity: equityRes.equity,
-          betFraction: BET_SIZES[betIndex].fraction,
+          betFraction,
           pot,
           opponents,
           street,
@@ -111,8 +114,9 @@
     hero = [null, null]
     board = [null, null, null, null, null]
     activeSlot = 0
-    betIndex = 0
-    pot = 0
+    betFraction = 0
+    potBase = 0
+    potMult = 1
     equityRes = null
     outs = null
   }
@@ -176,7 +180,7 @@
   <section class="table">
     <div class="pot-line">
       <span>POKER<b>CRACK</b></span>
-      <span class="street">{street}{pot > 0 ? ` · pot $${pot}` : ''}{betIndex > 0 ? ` · ${BET_SIZES[betIndex].label} bet` : ''}</span>
+      <span class="street">{street}{pot > 0 ? ` · pot $${pot}` : ''}{betFraction > 0 ? ` · ${betLabel(betFraction)}` : ''}</span>
     </div>
     <div class="board-row">
       {#each [2, 3, 4, 5, 6] as slot (slot)}
@@ -227,12 +231,14 @@
     <Controls
       {opponents}
       {rangePercent}
-      {betIndex}
-      {pot}
+      {betFraction}
+      {potBase}
+      {potMult}
       onopponents={(n) => (opponents = n)}
       onrange={(p) => (rangePercent = p)}
-      onbet={(i) => (betIndex = i)}
-      onpot={(n) => (pot = n)}
+      onbet={(f) => (betFraction = f)}
+      onpotbase={(n) => (potBase = n)}
+      onpotmult={(m) => (potMult = m)}
       onnewhand={newHand}
     />
     <Picker {used} {activeLabel} onpick={pick} />

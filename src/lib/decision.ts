@@ -22,9 +22,13 @@ export const BET_SIZES: BetSize[] = [
 
 export const betLabel = (fraction: number): string => {
   if (fraction === 0) return 'no bet to you'
-  const named = BET_SIZES.find((b) => b.fraction === fraction)
-  return named ? `${named.label.toLowerCase()} bet` : `${fraction.toFixed(2)}×-pot bet`
+  const named = BET_SIZES.find((b) => Math.abs(b.fraction - fraction) < 0.001)
+  return named ? `${named.label.toLowerCase()} bet` : `${fraction.toFixed(2)}× pot bet`
 }
+
+// Equity needed to call a bet of f×pot
+export const requiredEquity = (fraction: number): number =>
+  fraction > 0 ? fraction / (1 + 2 * fraction) : 0
 
 export interface DecisionInput {
   equity: number
@@ -49,8 +53,7 @@ const pct = (x: number): string => `${(x * 100).toFixed(x >= 0.1 ? 0 : 1)}%`
 export function decide(input: DecisionInput): Decision {
   const { equity, betFraction: f, pot, opponents, street, rangeLabel } = input
 
-  // A bet of f×pot needs f·P/(P + 2f·P) equity to call
-  const required = f > 0 ? f / (1 + 2 * f) : 0
+  const required = requiredEquity(f)
   const ev = f > 0 && pot > 0 ? equity * (pot + 2 * f * pot) - f * pot : null
 
   // Heuristic raise bar: well above your fair share of the pot, and clear of the price.
