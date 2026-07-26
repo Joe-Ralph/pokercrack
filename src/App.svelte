@@ -1,6 +1,6 @@
 <script lang="ts">
   import { evaluate, handName as nameHand } from './lib/evaluator'
-  import { decide, type Street } from './lib/decision'
+  import { BET_SIZES, decide, type Street } from './lib/decision'
   import { detectDraws } from './lib/draws'
   import { RANGE_PRESETS } from './lib/ranges'
   import type { EquityResult } from './lib/equity'
@@ -17,8 +17,8 @@
   let activeSlot = $state(0) // 0-1 hero, 2-6 board
   let opponents = $state(1)
   let rangePercent = $state(100)
+  let betIndex = $state(0)
   let pot = $state(0)
-  let toCall = $state(0)
 
   let equityRes = $state<EquityResult | null>(null)
   let computing = $state(false)
@@ -50,7 +50,14 @@
 
   const decision = $derived(
     equityRes && canAnalyze
-      ? decide({ equity: equityRes.equity, pot, toCall, opponents, street, rangeLabel })
+      ? decide({
+          equity: equityRes.equity,
+          betFraction: BET_SIZES[betIndex].fraction,
+          pot,
+          opponents,
+          street,
+          rangeLabel
+        })
       : null
   )
 
@@ -104,8 +111,8 @@
     hero = [null, null]
     board = [null, null, null, null, null]
     activeSlot = 0
+    betIndex = 0
     pot = 0
-    toCall = 0
     equityRes = null
     outs = null
   }
@@ -169,7 +176,7 @@
   <section class="table">
     <div class="pot-line">
       <span>POKER<b>CRACK</b></span>
-      <span class="street">{street}{pot > 0 ? ` · pot $${pot}` : ''}{toCall > 0 ? ` · $${toCall} to call` : ''}</span>
+      <span class="street">{street}{pot > 0 ? ` · pot $${pot}` : ''}{betIndex > 0 ? ` · ${BET_SIZES[betIndex].label} bet` : ''}</span>
     </div>
     <div class="board-row">
       {#each [2, 3, 4, 5, 6] as slot (slot)}
@@ -220,12 +227,12 @@
     <Controls
       {opponents}
       {rangePercent}
+      {betIndex}
       {pot}
-      {toCall}
       onopponents={(n) => (opponents = n)}
       onrange={(p) => (rangePercent = p)}
+      onbet={(i) => (betIndex = i)}
       onpot={(n) => (pot = n)}
-      oncall={(n) => (toCall = n)}
       onnewhand={newHand}
     />
     <Picker {used} {activeLabel} onpick={pick} />

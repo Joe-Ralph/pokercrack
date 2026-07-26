@@ -47,8 +47,8 @@
       </div>
       <div class="stat">
         <div class="k">EV call</div>
-        <div class="v" class:good={decision !== null && decision.ev > 0} class:bad={decision !== null && decision.ev < 0}>
-          {decision && decision.required > 0 ? `${decision.ev >= 0 ? '+' : ''}${decision.ev.toFixed(1)}` : '—'}
+        <div class="v" class:good={decision?.ev != null && decision.ev > 0} class:bad={decision?.ev != null && decision.ev < 0}>
+          {decision?.ev != null ? `${decision.ev >= 0 ? '+$' : '-$'}${Math.abs(decision.ev).toFixed(0)}` : '—'}
         </div>
       </div>
     </div>
