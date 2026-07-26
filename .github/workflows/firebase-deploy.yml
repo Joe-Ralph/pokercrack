@@ -2,7 +2,7 @@ name: Deploy to Firebase Hosting
 
 # Deploys on merge to main once the FIREBASE_SERVICE_ACCOUNT repo secret exists;
 # until then the job skips itself. Setup:
-#   1. Create the Firebase project (default ID: pokercrack-app, see .firebaserc)
+#   1. Create the Firebase project (ID: pokercrack-739db, see .firebaserc)
 #   2. Firebase console -> Project settings -> Service accounts -> generate key,
 #      or run `npx firebase-tools init hosting:github` locally
 #   3. Add the JSON as a repository secret named FIREBASE_SERVICE_ACCOUNT
@@ -45,4 +45,4 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           channelId: live
-          projectId: pokercrack-app
+          projectId: pokercrack-739db
