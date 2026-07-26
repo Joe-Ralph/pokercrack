@@ -58,9 +58,6 @@
   }
   function clearPot() {
     draft = ''
-    onpotbase(0)
-    onpotmult(1)
-    keypadOpen = false
   }
 </script>
 
