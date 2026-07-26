@@ -1,26 +1,45 @@
 <script lang="ts">
-  import { BET_SIZES } from '../lib/decision'
+  import { BET_SIZES, betLabel, requiredEquity } from '../lib/decision'
   import { RANGE_PRESETS } from '../lib/ranges'
 
   interface Props {
     opponents: number
     rangePercent: number
-    betIndex: number
-    pot: number
+    betFraction: number
+    potBase: number
+    potMult: number
     onopponents: (n: number) => void
     onrange: (percent: number) => void
-    onbet: (index: number) => void
-    onpot: (n: number) => void
+    onbet: (fraction: number) => void
+    onpotbase: (n: number) => void
+    onpotmult: (m: number) => void
     onnewhand: () => void
   }
 
-  let { opponents, rangePercent, betIndex, pot, onopponents, onrange, onbet, onpot, onnewhand }: Props = $props()
+  let {
+    opponents, rangePercent, betFraction, potBase, potMult,
+    onopponents, onrange, onbet, onpotbase, onpotmult, onnewhand
+  }: Props = $props()
 
   let keypadOpen = $state(false)
   let draft = $state('')
 
+  const SNAPS = BET_SIZES.map((b) => b.fraction).concat([1.5])
+  const pot = $derived(Math.round(potBase * potMult))
+
+  function betSlide(e: Event) {
+    let v = Number((e.currentTarget as HTMLInputElement).value)
+    for (const s of SNAPS) {
+      if (Math.abs(v - s) < 0.04) {
+        v = s
+        break
+      }
+    }
+    onbet(v)
+  }
+
   function openKeypad() {
-    draft = pot > 0 ? String(pot) : ''
+    draft = potBase > 0 ? String(potBase) : ''
     keypadOpen = true
   }
   function key(k: string) {
@@ -33,23 +52,71 @@
     }
   }
   function done() {
-    onpot(draft === '' ? 0 : Number(draft))
+    onpotbase(draft === '' ? 0 : Number(draft))
+    onpotmult(1)
     keypadOpen = false
   }
   function clearPot() {
     draft = ''
-    onpot(0)
+    onpotbase(0)
+    onpotmult(1)
     keypadOpen = false
   }
 </script>
 
 <div class="controls">
   <div class="group">
-    <span class="k">Bet facing you</span>
+    <div class="head-row">
+      <span class="k">Bet facing you</span>
+      <span class="readout">
+        {betFraction > 0 ? `${betLabel(betFraction).replace(' bet', '')} · need ${(requiredEquity(betFraction) * 100).toFixed(1)}%` : 'no bet'}
+      </span>
+    </div>
+    <input
+      class="slider"
+      type="range"
+      min="0"
+      max="2"
+      step="0.01"
+      value={betFraction}
+      aria-label="bet size as a fraction of the pot"
+      oninput={betSlide}
+    />
     <div class="chips">
-      {#each BET_SIZES as size, i (size.label)}
-        <button class="chip" class:on={betIndex === i} onclick={() => onbet(i)}>{size.label}</button>
+      {#each BET_SIZES as size (size.label)}
+        <button
+          class="chip"
+          class:on={Math.abs(betFraction - size.fraction) < 0.001}
+          onclick={() => onbet(size.fraction)}
+        >
+          {size.label}
+        </button>
       {/each}
+    </div>
+  </div>
+
+  <div class="group">
+    <div class="head-row">
+      <span class="k">Pot (for $ EV)</span>
+      {#if potBase > 0}
+        <span class="readout">×{potMult.toFixed(2).replace(/\.?0+$/, '')} → ${pot}</span>
+      {/if}
+    </div>
+    <div class="pot-row">
+      <button class="chip pot-btn" class:on={potBase > 0} onclick={openKeypad}>
+        {potBase > 0 ? `$${potBase}` : 'SET $'}
+      </button>
+      <input
+        class="slider pot-slider"
+        type="range"
+        min="1"
+        max="4"
+        step="0.25"
+        value={potMult}
+        disabled={potBase === 0}
+        aria-label="pot growth multiplier"
+        oninput={(e) => onpotmult(Number((e.currentTarget as HTMLInputElement).value))}
+      />
     </div>
   </div>
 
@@ -72,9 +139,6 @@
           </button>
         {/each}
       </div>
-      <button class="chip pot-btn" class:on={pot > 0} onclick={openKeypad}>
-        <span class="pk">POT</span>{pot > 0 ? `$${pot}` : 'for $ EV'}
-      </button>
       <button class="chip newhand" onclick={onnewhand}>NEW HAND</button>
     </div>
   </div>
@@ -109,7 +173,7 @@
 <style>
   .controls {
     display: grid;
-    gap: 10px;
+    gap: 12px;
     padding: 12px;
     border-top: 1px solid var(--line);
   }
@@ -120,6 +184,19 @@
     color: var(--muted);
   }
   .group { display: grid; gap: 6px; }
+  .head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .readout {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .chip {
@@ -140,25 +217,65 @@
     color: var(--accent);
     background: var(--surface-2);
   }
-  .pot-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    margin-left: auto;
-  }
-  .pot-btn .pk {
-    font-size: 8.5px;
-    letter-spacing: 0.12em;
-    color: var(--muted);
-  }
-  .pot-btn.on .pk { color: var(--accent); }
   .newhand {
+    margin-left: auto;
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-ink);
     letter-spacing: 0.08em;
     font-size: 11px;
   }
+  .pot-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .pot-btn { min-width: 74px; }
+
+  /* Instrument-style range input */
+  .slider {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 28px;
+    background: transparent;
+    margin: 0;
+    cursor: pointer;
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 4px;
+    background: linear-gradient(90deg, var(--line-strong), var(--line-strong));
+    border-radius: 2px;
+  }
+  .slider::-moz-range-track {
+    height: 4px;
+    background: var(--line-strong);
+    border-radius: 2px;
+  }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    border-radius: 3px;
+  }
+  .slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: var(--bg);
+    border: 2px solid var(--accent);
+    border-radius: 3px;
+  }
+  .slider:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .slider:disabled::-webkit-slider-thumb { border-color: var(--faint); }
+  .slider:disabled::-moz-range-thumb { border-color: var(--faint); }
+  .pot-slider { flex: 1; }
 
   .scrim {
     position: fixed;
