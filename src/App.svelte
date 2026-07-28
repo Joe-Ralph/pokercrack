@@ -304,8 +304,8 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 10px;
-    letter-spacing: 0.14em;
+    font-size: 11px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
   }

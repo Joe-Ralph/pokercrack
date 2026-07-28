@@ -127,8 +127,8 @@
     gap: 12px;
   }
   .k {
-    font-size: 9px;
-    letter-spacing: 0.12em;
+    font-size: 10.5px;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -145,7 +145,7 @@
   }
   .stat .v {
     font-weight: 700;
-    font-size: 17px;
+    font-size: 20px;
     margin-top: 2px;
   }
   .v.good { color: var(--raise); }
@@ -154,11 +154,11 @@
   .bar-wrap { display: grid; gap: 3px; }
   .equity-bar {
     display: flex;
-    height: 22px;
+    height: 24px;
     border: 1px solid var(--line-strong);
     border-radius: var(--r);
     overflow: hidden;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
   }
   .equity-bar > div {
@@ -174,8 +174,8 @@
   .eb-lose { background: #3a2321; color: var(--fold); }
   .bar-legend { display: flex; justify-content: space-between; }
   .lw, .ll {
-    font-size: 8.5px;
-    letter-spacing: 0.12em;
+    font-size: 10px;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
   }
   .lw { color: var(--raise); }
@@ -186,7 +186,7 @@
     align-items: baseline;
     gap: 12px;
   }
-  .hand-name { font-size: 12.5px; font-weight: 700; }
+  .hand-name { font-size: 14.5px; font-weight: 700; }
 
   .outs-block { display: grid; gap: 7px; }
   .outs-head {
@@ -197,7 +197,8 @@
     flex-wrap: wrap;
   }
   .legend {
-    font-size: 9.5px;
+    font-family: var(--sans);
+    font-size: 11.5px;
     color: var(--muted);
     display: inline-flex;
     align-items: center;
@@ -213,10 +214,10 @@
     padding: 2px 2px 4px;
   }
   .out { display: grid; gap: 2px; justify-items: center; }
-  .oeq { font-size: 9px; color: var(--faint); }
+  .oeq { font-size: 10.5px; color: var(--faint); }
   .oeq.win { color: var(--raise); }
   .oeq.trap { color: var(--call); }
-  .tap-hint { color: var(--faint); }
+  .tap-hint { font-family: var(--sans); font-size: 11.5px; text-transform: none; letter-spacing: 0.02em; color: var(--faint); }
 
   .dist { display: grid; gap: 5px; }
   .dist-row {
@@ -225,7 +226,7 @@
     align-items: center;
     gap: 8px;
   }
-  .dist-name { font-size: 10px; color: var(--text); }
+  .dist-name { font-family: var(--sans); font-size: 12.5px; color: var(--text); }
   .dist-bar {
     height: 8px;
     background: var(--line);
@@ -239,7 +240,7 @@
     transition: width 0.2s ease;
   }
   .dist-pct {
-    font-size: 10px;
+    font-size: 11.5px;
     color: var(--muted);
     text-align: right;
   }

@@ -44,14 +44,14 @@
     user-select: none;
     flex-shrink: 0;
   }
-  .sm { width: 38px; height: 50px; font-size: 14px; }
-  .sm .su { font-size: 11px; margin-top: 2px; }
-  .md { width: 44px; height: 52px; font-size: 15px; }
-  .md .su { font-size: 12px; margin-top: 2px; }
-  .lg { width: 44px; height: 60px; font-size: 16px; }
-  .lg .su { font-size: 13px; margin-top: 2px; }
-  .xl { width: 52px; height: 70px; font-size: 19px; }
-  .xl .su { font-size: 15px; margin-top: 3px; }
+  .sm { width: 38px; height: 50px; font-size: 15px; }
+  .sm .su { font-size: 12px; margin-top: 2px; }
+  .md { width: 44px; height: 52px; font-size: 16.5px; }
+  .md .su { font-size: 13px; margin-top: 2px; }
+  .lg { width: 46px; height: 62px; font-size: 18px; }
+  .lg .su { font-size: 14.5px; margin-top: 2px; }
+  .xl { width: 54px; height: 72px; font-size: 21px; }
+  .xl .su { font-size: 16.5px; margin-top: 3px; }
 
   .suit-0 { color: var(--suit-0); }
   .suit-1 { color: var(--suit-1); }
