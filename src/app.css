@@ -6,9 +6,9 @@
   --surface-2: #171d26;
   --line: #222c38;
   --line-strong: #2b3644;
-  --text: #dfe6ec;
-  --muted: #6d7a87;
-  --faint: #46515c;
+  --text: #e6ecf2;
+  --muted: #8b9aa8;
+  --faint: #5a6774;
   --accent: #4fd8eb;
   --accent-ink: #071013;
   --fold: #ff6b60;
@@ -20,6 +20,7 @@
   --suit-3: #4ade80; /* clubs */
   --tile-face: #171d26;
   --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --r: 2px;
 }
 

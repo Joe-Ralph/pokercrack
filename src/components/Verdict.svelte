@@ -66,14 +66,14 @@
     left: 10px;
     background: var(--bg);
     padding: 0 6px;
-    font-size: 9px;
-    letter-spacing: 0.14em;
+    font-size: 10px;
+    letter-spacing: 0.12em;
     font-weight: 700;
     color: var(--muted);
   }
   .word {
     font-weight: 700;
-    font-size: 27px;
+    font-size: 30px;
     letter-spacing: 0.1em;
     flex-shrink: 0;
   }
@@ -84,8 +84,9 @@
     min-width: 0;
   }
   .why {
-    font-size: 11.5px;
-    line-height: 1.45;
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
   }
   .muted { color: var(--muted); }
   .conf {
@@ -101,8 +102,8 @@
     transition: width 0.2s ease;
   }
   .assume {
-    font-size: 9px;
-    letter-spacing: 0.1em;
+    font-size: 10.5px;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--muted);
   }

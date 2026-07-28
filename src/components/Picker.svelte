@@ -53,8 +53,8 @@
     margin-bottom: 8px;
   }
   .label {
-    font-size: 10px;
-    letter-spacing: 0.14em;
+    font-size: 11px;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--muted);
     white-space: nowrap;

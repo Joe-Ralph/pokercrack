@@ -175,8 +175,8 @@
     border-top: 1px solid var(--line);
   }
   .k {
-    font-size: 9px;
-    letter-spacing: 0.12em;
+    font-size: 10.5px;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--muted);
   }
@@ -188,7 +188,7 @@
     gap: 10px;
   }
   .readout {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--accent);
     text-transform: uppercase;
@@ -203,7 +203,7 @@
     border: 1px solid var(--line-strong);
     border-radius: var(--r);
     background: var(--surface);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     display: grid;
     place-items: center;
@@ -300,7 +300,9 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
+    gap: 12px;
   }
+  .kp-head .k { font-size: 11px; }
   .kp-value {
     font-size: 22px;
     font-weight: 700;
