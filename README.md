@@ -8,6 +8,10 @@ A study and practice instrument for card games. Switch between modes at the top.
   card or draw blind, which card to throw, the best grouping into pure sequences,
   sequences and sets, and your points. The rules live in `src/lib/rummy.ts` as a
   `RummyRules` object, so other variants can be added.
+  Tap **HIDDEN** under the cut card for games where the joker stays face down until
+  you make your first pure sequence: until then nothing is wild (printed jokers still
+  are) and the advice plays for that pure sequence. When you have one it asks you to
+  reveal the joker.
 
 ```bash
 npm install

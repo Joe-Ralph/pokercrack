@@ -451,6 +451,12 @@ export interface RummyRequest {
   /** Extra cards you know are out of the closed deck (other discards). */
   seen?: number[]
   rulesId?: string
+  /**
+   * Hidden-joker games: the cut card stays face down until you have made your first
+   * pure sequence. Until then no card is wild (printed jokers still are), and the
+   * advice aims at that first pure sequence.
+   */
+  jokerHidden?: boolean
 }
 
 export interface DiscardOption {
@@ -461,6 +467,8 @@ export interface DiscardOption {
   nextDraw: number
   /** Closed-deck cards that would lower your points next turn. */
   outs: number
+  /** Closed-deck cards that would give you a pure sequence next turn (0 if you have one). */
+  pureOuts: number
   canDeclare: boolean
   arrangement: Arrangement
 }
@@ -474,6 +482,11 @@ export interface PickAdvice {
   /** What you'd throw after taking the open card. */
   discardIfOpen: number | null
   openIsJoker: boolean
+  /**
+   * Set while you have no pure sequence: the chance of holding one within two turns
+   * if you take the open card, and if you draw blind.
+   */
+  pureChance: { open: number; closed: number; openCompletes: boolean } | null
 }
 
 export type PointsRule = 'melded' | 'need-pure' | 'need-sequence'
@@ -495,6 +508,9 @@ export interface RummyAdvice {
   discards: DiscardOption[]
   /** Unseen cards left in the closed deck, as the solver sees it. */
   unseen: number
+  jokerHidden: boolean
+  /** Joker is hidden and you now hold a pure sequence: time to see it. */
+  revealReady: boolean
 }
 
 export function rulesById(id?: string): RummyRules {
@@ -598,14 +614,58 @@ function grouped(current: Arrangement, ctx: SolveContext): { grouping: Arrangeme
   return { grouping: { ...g, discard: current.discard, points: current.points, rawPoints: current.rawPoints, canDeclare: false }, rule }
 }
 
+// ---------------------------------------------------------------- first pure sequence
+
+/** Does this multiset hold a pure sequence (3+ in a row, one suit, no stand-ins)? */
+export function hasPureSequence(counts: Int8Array): boolean {
+  for (let suit = 0; suit < 4; suit++) {
+    let run = 0
+    for (let p = 0; p <= 13; p++) {
+      if (counts[makeCard(posToRank(p), suit)] > 0) {
+        if (++run >= 3) return true
+      } else run = 0
+    }
+  }
+  return false
+}
+
+/** Closed-deck cards that would complete a pure sequence for this hand. */
+function pureOutsOf(counts: Int8Array, left: Int16Array): number {
+  let outs = 0
+  for (let c = 0; c < 52; c++) {
+    if (left[c] <= 0) continue
+    counts[c]++
+    if (hasPureSequence(counts)) outs += left[c]
+    counts[c]--
+  }
+  return outs
+}
+
+/** Best pure outs after throwing one card from a hand holding one too many. */
+function bestPureOutsAfterThrow(counts: Int8Array, left: Int16Array): number {
+  let best = 0
+  for (let d = 0; d < CARD_TYPES; d++) {
+    if (counts[d] === 0) continue
+    counts[d]--
+    best = Math.max(best, pureOutsOf(counts, left))
+    counts[d]++
+  }
+  return best
+}
+
 export function adviseRummy(req: RummyRequest): RummyAdvice {
   const rules = rulesById(req.rulesId)
-  const ctx: SolveContext = { rules, wildRank: rules.wildRankFromCut(req.cut) }
+  const jokerHidden = req.jokerHidden === true && req.cut === null
+  const ctx: SolveContext = { rules, wildRank: jokerHidden ? null : rules.wildRankFromCut(req.cut) }
   const cache: Cache = new Map()
   const left = unseenCounts(req, rules)
   let unseen = 0
   for (const n of left) unseen += n
   const hand = req.hand
+  const finish = (a: Omit<RummyAdvice, 'jokerHidden' | 'revealReady' | 'grouping' | 'rule'>): RummyAdvice => {
+    const g = grouped(a.current, ctx)
+    return { ...a, ...g, jokerHidden, revealReady: jokerHidden && a.current.pureSequences > 0 }
+  }
 
   if (hand.length === rules.handSize + 1) {
     const options: DiscardOption[] = []
@@ -617,18 +677,37 @@ export function adviseRummy(req: RummyRequest): RummyAdvice {
       rest.splice(rest.indexOf(d), 1)
       const arrangement = solveCached(cache, rest, ctx, false)
       const pts = arrangement.canDeclare ? 0 : arrangement.points
-      options.push({ card: d, points: pts, nextDraw: pts, outs: 0, canDeclare: arrangement.canDeclare, arrangement })
+      options.push({ card: d, points: pts, nextDraw: pts, outs: 0, pureOuts: 0, canDeclare: arrangement.canDeclare, arrangement })
     }
     const jokerLast = (a: DiscardOption, b: DiscardOption) =>
       (isJokerCard(a.card, ctx.wildRank) ? 1 : 0) - (isJokerCard(b.card, ctx.wildRank) ? 1 : 0)
-    options.sort(
-      (a, b) =>
-        Number(b.canDeclare) - Number(a.canDeclare) ||
-        a.points - b.points ||
-        a.arrangement.rawPoints - b.arrangement.rawPoints ||
-        jokerLast(a, b)
-    )
-    // Look one draw ahead for the most promising throws, then rank by that.
+
+    // No pure sequence whichever card goes: every card counts, the 80 cap flattens the
+    // points, and nothing can be declared, so play for the first pure sequence.
+    const chasingPure = options.every((o) => o.arrangement.pureSequences === 0)
+    if (chasingPure) {
+      for (const o of options) {
+        const counts = toCounts(hand)
+        counts[o.card]--
+        o.pureOuts = pureOutsOf(counts, left)
+      }
+      options.sort(
+        (a, b) =>
+          b.pureOuts - a.pureOuts ||
+          a.arrangement.rawPoints - b.arrangement.rawPoints ||
+          jokerLast(a, b)
+      )
+    } else {
+      options.sort(
+        (a, b) =>
+          Number(b.canDeclare) - Number(a.canDeclare) ||
+          Number(b.arrangement.pureSequences > 0) - Number(a.arrangement.pureSequences > 0) ||
+          a.points - b.points ||
+          a.arrangement.rawPoints - b.arrangement.rawPoints ||
+          jokerLast(a, b)
+      )
+    }
+    // Look one draw ahead for the most promising throws.
     const deep = options.slice(0, LOOKAHEAD_OPTIONS)
     for (const o of deep) {
       if (o.canDeclare) continue
@@ -638,48 +717,79 @@ export function adviseRummy(req: RummyRequest): RummyAdvice {
       o.nextDraw = look.expected
       o.outs = look.outs
     }
-    deep.sort(
-      (a, b) =>
-        Number(b.canDeclare) - Number(a.canDeclare) ||
-        a.nextDraw - b.nextDraw ||
-        a.points - b.points ||
-        a.arrangement.rawPoints - b.arrangement.rawPoints ||
-        b.outs - a.outs ||
-        jokerLast(a, b)
-    )
+    if (!chasingPure) {
+      deep.sort(
+        (a, b) =>
+          Number(b.canDeclare) - Number(a.canDeclare) ||
+          Number(b.arrangement.pureSequences > 0) - Number(a.arrangement.pureSequences > 0) ||
+          a.nextDraw - b.nextDraw ||
+          a.points - b.points ||
+          a.arrangement.rawPoints - b.arrangement.rawPoints ||
+          b.outs - a.outs ||
+          jokerLast(a, b)
+      )
+    }
     const ranked = [...deep, ...options.slice(LOOKAHEAD_OPTIONS)]
-    const current = ranked[0].arrangement
-    return { mode: 'discard', wildRank: ctx.wildRank, current, ...grouped(current, ctx), pick: null, discards: ranked, unseen }
+    return finish({ mode: 'discard', wildRank: ctx.wildRank, current: ranked[0].arrangement, pick: null, discards: ranked, unseen })
   }
 
   const current = solveCached(cache, hand, ctx, false)
   if (hand.length !== rules.handSize || req.open === null) {
-    return { mode: 'hold', wildRank: ctx.wildRank, current, ...grouped(current, ctx), pick: null, discards: [], unseen }
+    return finish({ mode: 'hold', wildRank: ctx.wildRank, current, pick: null, discards: [], unseen })
   }
 
   const withOpen = solveCached(cache, [...hand, req.open], ctx, true)
   const openPoints = withOpen.canDeclare ? 0 : withOpen.points
   const closed = drawOutlook(cache, hand, current, left, ctx)
   const openIsJoker = isJokerCard(req.open, ctx.wildRank)
-  // Taking the open card shows the table what you're building, so only take it when
-  // it actually beats a blind draw (or it is a joker, which is always worth having).
-  const takeOpen =
-    openIsJoker || withOpen.canDeclare || (withOpen.discard !== req.open && openPoints < closed.expected)
-  return {
+
+  let pureChance: PickAdvice['pureChance'] = null
+  let takeOpen: boolean
+  if (current.pureSequences === 0) {
+    // Chance of holding a pure sequence within two turns, either way.
+    let weight = 0
+    for (let c = 0; c < CARD_TYPES; c++) weight += Math.max(0, left[c])
+    const counts = toCounts(hand)
+    counts[req.open]++
+    const openCompletes = hasPureSequence(counts)
+    const openChance = openCompletes ? 1 : bestPureOutsAfterThrow(counts, left) / Math.max(1, weight - 1)
+    counts[req.open]--
+    let blind = 0
+    for (let c = 0; c < CARD_TYPES; c++) {
+      const n = left[c]
+      if (n <= 0) continue
+      counts[c]++
+      if (hasPureSequence(counts)) blind += n
+      else {
+        left[c]--
+        blind += n * (bestPureOutsAfterThrow(counts, left) / Math.max(1, weight - 1))
+        left[c]++
+      }
+      counts[c]--
+    }
+    const blindChance = weight > 0 ? blind / weight : 0
+    pureChance = { open: openChance, closed: blindChance, openCompletes }
+    // Taking the open card shows the table what you're building: want a clear gain.
+    takeOpen = openIsJoker || openCompletes || openChance > blindChance + 0.02
+  } else {
+    // Only take it when it actually beats a blind draw (or it is a joker).
+    takeOpen = openIsJoker || withOpen.canDeclare || (withOpen.discard !== req.open && openPoints < closed.expected)
+  }
+  return finish({
     mode: 'pick',
     wildRank: ctx.wildRank,
     current,
-    ...grouped(current, ctx),
     pick: {
       take: takeOpen ? 'open' : 'closed',
       openPoints,
       closedPoints: closed.expected,
       discardIfOpen: withOpen.discard,
-      openIsJoker
+      openIsJoker,
+      pureChance
     },
     discards: [],
     unseen
-  }
+  })
 }
 
 /** Short human reason for the verdict box. */

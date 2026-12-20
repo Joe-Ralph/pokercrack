@@ -21,6 +21,7 @@
         ? 'One pure sequence. Sets and loose cards count until you have a second sequence.'
         : ''
   )
+  const chasing = $derived(discards.length > 0 && discards[0].arrangement.pureSequences === 0)
   const melds = $derived(
     [...grouping.melds].sort((a, b) => ['pure', 'impure', 'set'].indexOf(a.kind) - ['pure', 'impure', 'set'].indexOf(b.kind))
   )
@@ -87,13 +88,13 @@
 
   {#if discards.length > 0}
     <div class="throws">
-      <div class="k">Throw options <span class="sub">points now · after next draw · good draws</span></div>
+      <div class="k">Throw options <span class="sub">{chasing ? 'points now · after next draw · cards that make a pure seq' : 'points now · after next draw · good draws'}</span></div>
       {#each discards.slice(0, 5) as d, i (d.card)}
         <div class="trow" class:best={i === 0}>
           <CardTile card={d.card} size="sm" mark={markFor(d.card)} />
           <span class="tv">{d.canDeclare ? 'declare' : `${d.points} pts`}</span>
           <span class="tv">{d.canDeclare ? '' : i < 6 && d.nextDraw !== d.points ? `~${d.nextDraw.toFixed(1)}` : ''}</span>
-          <span class="tv faint">{d.outs > 0 ? `${d.outs} cards` : ''}</span>
+          <span class="tv faint">{chasing ? `${d.pureOuts} → pure` : d.outs > 0 ? `${d.outs} cards` : ''}</span>
         </div>
       {/each}
     </div>

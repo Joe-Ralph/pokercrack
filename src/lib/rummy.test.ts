@@ -175,3 +175,60 @@ describe('rummy advice', () => {
     expect(left[JOKER]).toBe(2)
   })
 })
+
+describe('hidden joker (revealed after the first pure sequence)', () => {
+  it('treats no card as wild while the joker is hidden', () => {
+    const adv = adviseRummy({ hand: h('5c 6c 7c 9s Ts Kd Kc Ks 2c 4d 8d Ah Qh'), open: null, cut: null, jokerHidden: true })
+    expect(adv.wildRank).toBe(null)
+    expect(adv.jokerHidden).toBe(true)
+    expect(adv.current.pureSequences).toBe(1)
+    expect(adv.revealReady).toBe(true)
+  })
+
+  it('waits to reveal until there is a pure sequence', () => {
+    const adv = adviseRummy({ hand: h('5c 6c 9s Js Kd Kc Ks 2c 4d 8d Ah Qh 3s'), open: null, cut: null, jokerHidden: true })
+    expect(adv.revealReady).toBe(false)
+    expect(adv.rule).toBe('need-pure')
+  })
+
+  it('keeps the cards that can still make a pure sequence', () => {
+    const adv = adviseRummy({
+      hand: h('5h 6h 9s Js Kd Kc Ks 2c 4d 8c Qh Ad 3s 7d'),
+      open: null,
+      cut: null,
+      jokerHidden: true
+    })
+    const best = adv.discards[0]
+    expect([c('5h'), c('6h'), c('9s'), c('Js')]).not.toContain(best.card)
+    const throw5h = adv.discards.find((d) => d.card === c('5h'))!
+    expect(best.pureOuts).toBeGreaterThan(throw5h.pureOuts)
+  })
+
+  it('takes an open card that makes the first pure sequence', () => {
+    const adv = adviseRummy({
+      hand: h('5h 6h 9s Js Kd Kc Ks 2c 4d 8c Qh Ad 3s'),
+      open: c('7h'),
+      cut: null,
+      jokerHidden: true
+    })
+    expect(adv.pick!.take).toBe('open')
+    expect(adv.pick!.pureChance!.openCompletes).toBe(true)
+  })
+
+  it('draws blind when the open card does not help the first pure sequence', () => {
+    const adv = adviseRummy({
+      hand: h('5h 6h 9s Js Kd Kc Ks 2c 4d 8c Qh Ad 3s'),
+      open: c('Kh'),
+      cut: null,
+      jokerHidden: true
+    })
+    expect(adv.pick!.take).toBe('closed')
+    expect(adv.pick!.pureChance!.closed).toBeGreaterThan(adv.pick!.pureChance!.open)
+  })
+
+  it('uses the wild joker again once the cut card is entered', () => {
+    const adv = adviseRummy({ hand: h('5c 6c 7c 9s Ts Kd Kc Ks 2c 4d 8d Ah Qh'), open: null, cut: c('2h'), jokerHidden: true })
+    expect(adv.jokerHidden).toBe(false)
+    expect(adv.wildRank).toBe(0)
+  })
+})

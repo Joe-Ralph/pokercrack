@@ -21,12 +21,26 @@
   let seen = $state<number[]>([])
   let active = $state<Slot>('cut')
 
+  // House rule: the cut card stays face down until you have made a pure sequence.
+  const HIDDEN_KEY = 'pokercrack.rummy.hiddenJoker'
+  let hiddenRule = $state(typeof localStorage !== 'undefined' && localStorage.getItem(HIDDEN_KEY) === '1')
+  const jokerHidden = $derived(hiddenRule && cut === null)
+  function toggleHidden() {
+    hiddenRule = !hiddenRule
+    try {
+      localStorage.setItem(HIDDEN_KEY, hiddenRule ? '1' : '0')
+    } catch {
+      // Private mode: the setting lasts for this visit.
+    }
+    if (active === 'cut' && hiddenRule) active = nextEmpty()
+  }
+
   let advice = $state<RummyAdvice | null>(null)
   let computing = $state(false)
 
   const handCards = $derived(hand.filter((c): c is number => c !== null))
   const handFull = $derived(handCards.length === N)
-  const wildRank = $derived(rules.wildRankFromCut(cut))
+  const wildRank = $derived(jokerHidden ? null : rules.wildRankFromCut(cut))
 
   const markFor = (c: number): string | undefined =>
     c !== JOKER && isJokerCard(c, wildRank) ? 'W' : undefined
@@ -51,7 +65,7 @@
   }
 
   function nextEmpty(): Slot {
-    if (cut === null) return 'cut'
+    if (cut === null && !hiddenRule) return 'cut'
     const i = hand.findIndex((c) => c === null)
     if (i !== -1) return i
     if (picked === null && open === null) return 'open'
@@ -137,7 +151,8 @@
       open,
       cut,
       seen: [...seen],
-      rulesId: rules.id
+      rulesId: rules.id,
+      jokerHidden: hiddenRule
     }
     clearTimeout(timer)
     if (!handFull) {
@@ -164,8 +179,8 @@
         tone: 'idle' as const,
         card: null,
         reason:
-          cut === null && handCards.length === 0
-            ? 'Set the cut card (wild joker), then your 13 cards'
+          cut === null && handCards.length === 0 && !hiddenRule
+            ? 'Set the cut card (wild joker), then your 13 cards. Joker face down? Tap HIDDEN.'
             : `Enter your hand: ${handCards.length}/${N} cards`
       }
     }
@@ -182,6 +197,14 @@
           reason: `Throw the ${lbl(best.card)} and show: ${g.pureSequences} pure, ${g.sequences - g.pureSequences} other sequence${g.sequences - g.pureSequences === 1 ? '' : 's'}, ${g.melds.length - g.sequences} set${g.melds.length - g.sequences === 1 ? '' : 's'}.`
         }
       }
+      if (best.arrangement.pureSequences === 0 && best.pureOuts > 0) {
+        return {
+          word: 'THROW',
+          tone: 'throw' as const,
+          card: best.card,
+          reason: `Throw the ${lbl(best.card)}: no pure sequence yet, and this keeps ${best.pureOuts} closed-deck cards that would make one.`
+        }
+      }
       const next = best.nextDraw < best.points ? ` After your next draw it averages ${best.nextDraw.toFixed(1)}; ${best.outs} closed-deck cards improve it.` : ''
       return {
         word: 'THROW',
@@ -192,6 +215,22 @@
     }
     if (a.mode === 'pick' && a.pick) {
       const p = a.pick
+      const pc = p.pureChance
+      const pct = (x: number) => `${Math.round(x * 100)}%`
+      if (pc && !p.openIsJoker) {
+        if (p.take === 'open') {
+          const why = pc.openCompletes
+            ? `The ${lbl(open)} makes your first pure sequence.`
+            : `Taking the ${lbl(open)} gives a ${pct(pc.open)} chance of a pure sequence within two turns. A blind draw gives ${pct(pc.closed)}.`
+          return { word: 'TAKE OPEN', tone: 'take' as const, card: open, reason: why }
+        }
+        return {
+          word: 'DRAW',
+          tone: 'draw' as const,
+          card: null,
+          reason: `Leave the ${lbl(open)}. A blind draw gives a ${pct(pc.closed)} chance of a pure sequence within two turns; the open card gives ${pct(pc.open)}.`
+        }
+      }
       if (p.take === 'open') {
         const why = p.openIsJoker
           ? `The ${lbl(open)} is a joker. Always take it.`
@@ -215,9 +254,13 @@
     }
   })
 
+  const revealNote = $derived(
+    advice?.revealReady ? 'You have a pure sequence, so you can see the joker now. Tap the cut card to enter it. ' : ''
+  )
+
   const assumption = $derived(
     handFull
-      ? `13-card indian · ${rules.decks} decks · ${wildRank === null ? 'no wild' : `wild ${RANK_CHARS[wildRank]}`}${advice ? ` · ${advice.unseen} unseen` : ''}`
+      ? `13-card indian · ${rules.decks} decks · ${jokerHidden ? 'joker hidden' : wildRank === null ? 'no wild' : `wild ${RANK_CHARS[wildRank]}`}${advice ? ` · ${advice.unseen} unseen` : ''}`
       : ''
   )
 
@@ -236,7 +279,12 @@
     <div class="specials">
       <div class="spec">
         <span class="sk">Cut · wild</span>
-        <CardTile card={cut} size="lg" selected={active === 'cut'} onclick={() => tapSlot('cut')} label={SLOT_LABEL('cut')} />
+        {#if jokerHidden && active !== 'cut'}
+          <button class="facedown" class:reveal={advice?.revealReady} onclick={() => tapSlot('cut')} aria-label="Hidden joker: tap to enter it">?</button>
+        {:else}
+          <CardTile card={cut} size="lg" selected={active === 'cut'} onclick={() => tapSlot('cut')} label={SLOT_LABEL('cut')} />
+        {/if}
+        <button class="mini" class:on={hiddenRule} onclick={toggleHidden} aria-pressed={hiddenRule}>HIDDEN</button>
       </div>
       <div class="spec">
         <span class="sk">Open</span>
@@ -263,7 +311,7 @@
 
   <!-- Zone B: the answer -->
   <section class="answer">
-    <RummyVerdict word={view.word} tone={view.tone} card={view.card} reason={view.reason} {assumption} {computing} />
+    <RummyVerdict word={view.word} tone={view.tone} card={view.card} reason={revealNote + view.reason} {assumption} {computing} />
     {#if advice && handFull}
       <RummyAnalysis
         grouping={advice.grouping}
@@ -288,6 +336,9 @@
         </button>
       {:else if handFull}
         <button class="chip" onclick={drewBlind}>DREW BLIND</button>
+      {/if}
+      {#if advice?.revealReady && active !== 'cut'}
+        <button class="chip reveal" onclick={() => (active = 'cut')}>REVEAL JOKER</button>
       {/if}
       <span class="seen">{seen.length > 0 ? `${seen.length} out of play` : ''}</span>
       <button class="chip newhand" onclick={newHand}>NEW HAND</button>
@@ -411,6 +462,29 @@
     color: var(--raise);
     background: var(--surface-2);
   }
+  .chip.reveal { border-color: var(--call); color: var(--call); }
+  .facedown {
+    width: 46px;
+    height: 62px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r);
+    background: repeating-linear-gradient(45deg, var(--surface-2) 0 6px, var(--surface) 6px 12px);
+    color: var(--muted);
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .facedown.reveal { border-color: var(--call); color: var(--call); box-shadow: 0 0 0 1.5px var(--call); }
+  .mini {
+    height: 20px;
+    padding: 0 6px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r);
+    color: var(--muted);
+  }
+  .mini.on { border-color: var(--call); color: var(--call); }
   .seen {
     font-size: 10px;
     letter-spacing: 0.08em;
