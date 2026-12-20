@@ -34,6 +34,13 @@ Useful selectors / flows:
 - Money controls: `page.getByText('To call').click()` to target, then `+25` etc.
 - Reset: `NEW HAND` button
 
+Rummy mode:
+- Switch: `page.getByRole('tab', { name: 'RUMMY' }).click()` (choice is kept in localStorage)
+- Cards: suit tab, then `page.locator('.picker .grid button[aria-label="10♥"]')`; the printed
+  joker is `button[aria-label="joker"]`. Entry order: cut card, 13 hand cards, open card.
+- Verdict `.verdict` reads TAKE OPEN / DRAW / THROW / DECLARE; allow ~1-3s for the lookahead.
+- `TAKE OPEN`, `DREW BLIND` and `THROW …` buttons move the hand to the next turn.
+
 ## Gotchas
 
 - Used cards get class `dim` with `pointer-events: none` — asserting the class is
