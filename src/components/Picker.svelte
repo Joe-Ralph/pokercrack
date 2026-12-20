@@ -6,9 +6,13 @@
     used: Set<number>
     activeLabel: string
     onpick: (card: number) => void
+    /** Extra card shown in the grid's spare cell (rummy: the printed joker). */
+    extra?: number | null
+    /** Corner badge per card (rummy: 'W' on wild cards). */
+    markFor?: (card: number) => string | undefined
   }
 
-  let { used, activeLabel, onpick }: Props = $props()
+  let { used, activeLabel, onpick, extra = null, markFor }: Props = $props()
   let suit = $state(0)
 
   const ranks = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]
@@ -34,8 +38,11 @@
   <div class="grid">
     {#each ranks as r (r)}
       {@const card = makeCard(r, suit)}
-      <CardTile {card} size="md" dim={used.has(card)} onclick={() => onpick(card)} />
+      <CardTile {card} size="md" dim={used.has(card)} mark={markFor?.(card)} onclick={() => onpick(card)} />
     {/each}
+    {#if extra !== null}
+      <CardTile card={extra} size="md" dim={used.has(extra)} onclick={() => onpick(extra)} />
+    {/if}
   </div>
 </div>
 

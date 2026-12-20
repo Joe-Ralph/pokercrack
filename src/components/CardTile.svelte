@@ -9,24 +9,35 @@
     ring?: 'win' | 'trap' | null
     onclick?: () => void
     label?: string
+    /** Small corner badge, e.g. 'W' for a wild joker card in rummy. */
+    mark?: string
   }
 
-  let { card = null, size = 'md', selected = false, dim = false, ring = null, onclick, label }: Props = $props()
+  let { card = null, size = 'md', selected = false, dim = false, ring = null, onclick, label, mark }: Props = $props()
+
+  // 52 is the printed joker (rummy only); poker never passes it.
+  const JOKER = 52
 </script>
 
 <button
-  class="tile {size} suit-{card !== null ? cardSuit(card) : 'none'}"
+  class="tile {size} suit-{card === null ? 'none' : card === JOKER ? 'joker' : cardSuit(card)}"
   class:selected
   class:dim
   class:empty={card === null}
   class:ring-win={ring === 'win'}
   class:ring-trap={ring === 'trap'}
-  aria-label={label ?? (card !== null ? cardLabel(card) : 'empty card slot')}
+  aria-label={label ?? (card === null ? 'empty card slot' : card === JOKER ? 'joker' : cardLabel(card))}
   {onclick}
 >
-  {#if card !== null}
+  {#if card === JOKER}
+    <span class="rk">JK</span>
+    <span class="su">★</span>
+  {:else if card !== null}
     <span class="rk">{RANK_CHARS[cardRank(card)]}</span>
     <span class="su">{SUIT_GLYPHS[cardSuit(card)]}</span>
+  {/if}
+  {#if mark && card !== null}
+    <span class="mark">{mark}</span>
   {/if}
 </button>
 
@@ -57,6 +68,18 @@
   .suit-1 { color: var(--suit-1); }
   .suit-2 { color: var(--suit-2); }
   .suit-3 { color: var(--suit-3); }
+  .suit-joker { color: var(--call); }
+
+  .tile { position: relative; }
+  .mark {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: var(--call);
+  }
 
   .empty {
     background: transparent;

@@ -15,7 +15,7 @@ export default defineConfig({
       manifest: {
         name: 'PokerCrack',
         short_name: 'PokerCrack',
-        description: 'Texas Hold\'em equity, outs and decision instrument',
+        description: 'Texas Hold\'em and rummy study instrument',
         theme_color: '#0e1116',
         background_color: '#0e1116',
         display: 'standalone',
